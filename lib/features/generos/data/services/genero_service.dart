@@ -1,13 +1,15 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/genero_model.dart';
+import '../../../../core/constants/app_constants.dart';
+import '../../domain/exceptions/genero_exception.dart';
 
 class GeneroService {
   final SupabaseClient _client;
 
   GeneroService(this._client);
 
-  static const String _tabla = 'generos';
+  static const String _tabla = AppConstants.generosTable;
 
   String _obtenerUsuarioId() {
     final usuario = _client.auth.currentUser;
@@ -83,14 +85,21 @@ class GeneroService {
     return GeneroModel.fromJson(respuesta);
   }
 
-  // Eliminar un género.
   Future<void> eliminarGenero(String id) async {
     final usuarioId = _obtenerUsuarioId();
 
-    await _client
+    final respuesta = await _client
         .from(_tabla)
         .delete()
         .eq('id', id)
-        .eq('usuario_id', usuarioId);
+        .eq('usuario_id', usuarioId)
+        .select('id')
+        .maybeSingle();
+
+    if (respuesta == null) {
+      throw const GeneroException(
+        'No se pudo eliminar el género o no tienes permisos.',
+      );
+    }
   }
 }

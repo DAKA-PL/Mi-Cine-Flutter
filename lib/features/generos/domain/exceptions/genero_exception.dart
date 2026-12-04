@@ -1,10 +1,7 @@
-class GeneroException implements Exception {
-  final String message;
+import '../../../../core/errors/app_failure.dart';
 
-  const GeneroException(this.message);
-
-  @override
-  String toString() => message;
+class GeneroException extends AppFailure {
+  const GeneroException(super.message);
 }
 
 class GeneroDuplicadoException extends GeneroException {
