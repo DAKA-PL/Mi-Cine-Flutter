@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../domain/entities/registro.dart';
 import '../widgets/rating_stars.dart';
 import '../widgets/registro_opcion.dart';
+import 'package:go_router/go_router.dart';
 
 class FormRegistroView extends StatefulWidget {
   final List<RegistroOpcion> generos;
@@ -152,28 +153,33 @@ class _FormRegistroViewState extends State<FormRegistroView> {
 
       if (!mounted) return;
 
-      if (guardado) {
-        _mostrarMensaje(
-          'Película guardada correctamente.',
-        );
-        Navigator.of(context).pop(true);
-      } else {
-        _mostrarMensaje(
-          'No se pudo guardar la película.',
-        );
-      }
-    } catch (_) {
-      if (!mounted) return;
+      
+if (guardado) {
+  _mostrarMensaje(
+    'Película guardada correctamente.',
+  );
 
-      _mostrarMensaje(
-        'Ocurrió un error al guardar.',
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _guardando = false);
-      }
-    }
+  if (!mounted) return;
+
+  // Regresar a la pantalla principal.
+  context.go('/');
+} else {
+  _mostrarMensaje(
+    'No se pudo guardar la película.',
+  );
+}
+} catch (_) {
+  if (!mounted) return;
+
+  _mostrarMensaje(
+    'Ocurrió un error al guardar.',
+  );
+} finally {
+  if (mounted) {
+    setState(() => _guardando = false);
   }
+}
+}
 
   InputDecoration _decoracion({
     required String pista,
@@ -476,7 +482,7 @@ class _FormRegistroViewState extends State<FormRegistroView> {
             OutlinedButton(
               onPressed: _guardando
                   ? null
-                  : () => Navigator.of(context).pop(),
+                  : () => context.go('/'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: rojoPrincipal,
                 padding: const EdgeInsets.all(16),

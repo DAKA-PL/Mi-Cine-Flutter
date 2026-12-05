@@ -1,24 +1,24 @@
 
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/datasources/registro_genero_datasource.dart';
+import '../../data/datasources/registro_pelicula_datasource.dart';
+import '../../data/datasources/registro_remote_datasource.dart';
+import '../../data/repositories/registro_repository_impl.dart';
+
 import '../../domain/entities/registro.dart';
+
+import '../services/guardar_pelicula_registro_service.dart';
 import '../widgets/agregar_genero_dialog.dart';
 import '../widgets/registro_opcion.dart';
+
 import 'form_registro_view.dart';
 
 class RegistroGenerosConector extends StatefulWidget {
-  final Future<bool> Function({
-    required String titulo,
-    required String generoId,
-    required EstadoRegistro estado,
-    int? calificacion,
-  }) onGuardar;
-
   const RegistroGenerosConector({
     super.key,
-    required this.onGuardar,
   });
 
   @override
@@ -28,9 +28,14 @@ class RegistroGenerosConector extends StatefulWidget {
 
 class _RegistroGenerosConectorState
     extends State<RegistroGenerosConector> {
+  static const Color rojoPrincipal = Color(0xFFB3262D);
+
   late final RegistroGeneroDatasource _datasource;
 
+  late final GuardarPeliculaRegistroService _guardadoService;
+
   List<RegistroOpcion> _generos = [];
+
   bool _cargando = true;
   String? _error;
 
@@ -38,14 +43,25 @@ class _RegistroGenerosConectorState
   void initState() {
     super.initState();
 
-    _datasource = RegistroGeneroDatasource(
-      Supabase.instance.client,
+    // Cliente compartido de Supabase.
+    final cliente = Supabase.instance.client;
+
+    // Conexión para consultar y agregar géneros.
+    _datasource = RegistroGeneroDatasource(cliente);
+
+    // Servicio para guardar películas y registros.
+    _guardadoService = GuardarPeliculaRegistroService(
+      peliculas: RegistroPeliculaDatasource(cliente),
+      registros: RegistroRepositoryImpl(
+        RegistroRemoteDataSource(cliente),
+      ),
     );
 
+    // Cargar los géneros al abrir la pantalla.
     _cargarGeneros();
   }
 
-  // Consultar los géneros reales de Supabase.
+  // Obtener los géneros existentes en Supabase.
   Future<void> _cargarGeneros() async {
     setState(() {
       _cargando = true;
@@ -53,8 +69,7 @@ class _RegistroGenerosConectorState
     });
 
     try {
-      final resultado =
-          await _datasource.obtenerGeneros();
+      final resultado = await _datasource.obtenerGeneros();
 
       if (!mounted) return;
 
@@ -72,7 +87,7 @@ class _RegistroGenerosConectorState
     }
   }
 
-  // Abrir la ventana y crear el género.
+  // Abrir la ventana para agregar un género.
   Future<RegistroOpcion?> _abrirAgregarGenero() async {
     RegistroOpcion? generoCreado;
 
@@ -82,33 +97,77 @@ class _RegistroGenerosConectorState
       builder: (dialogContext) {
         return AgregarGeneroDialog(
           onGuardar: (nombre) async {
-            generoCreado =
-                await _datasource.agregarGenero(nombre);
+            // Guardar el género realmente en Supabase.
+            generoCreado = await _datasource.agregarGenero(
+              nombre,
+            );
           },
         );
       },
     );
 
-    if (resultado == true) {
+    if (!mounted) return null;
+
+    if (resultado == true && generoCreado != null) {
+      // Actualizar la lista de géneros.
+      setState(() {
+        final existe = _generos.any(
+          (genero) => genero.id == generoCreado!.id,
+        );
+
+        if (!existe) {
+          _generos.add(generoCreado!);
+        }
+
+        _generos.sort(
+          (a, b) => a.nombre.compareTo(b.nombre),
+        );
+      });
+
+      // El formulario seleccionará automáticamente
+      // el género nuevo cuando lo reciba.
       return generoCreado;
     }
 
     return null;
   }
 
+  // Guardar película y registro en Supabase.
+  Future<bool> _guardarPelicula({
+    required String titulo,
+    required String generoId,
+    required EstadoRegistro estado,
+    int? calificacion,
+  }) async {
+    return _guardadoService.guardar(
+      titulo: titulo,
+      generoId: generoId,
+      estado: estado,
+      calificacion: calificacion,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Pantalla de carga.
     if (_cargando) {
       return const Scaffold(
+        backgroundColor: Color(0xFFF5F5F5),
         body: Center(
-          child: CircularProgressIndicator(),
+          child: CircularProgressIndicator(
+            color: rojoPrincipal,
+          ),
         ),
       );
     }
 
+    // Pantalla de error.
     if (_error != null) {
       return Scaffold(
+        backgroundColor: const Color(0xFFF5F5F5),
         appBar: AppBar(
+          backgroundColor: Colors.white,
+          foregroundColor: rojoPrincipal,
           title: const Text('Mi Cine'),
         ),
         body: Center(
@@ -119,19 +178,23 @@ class _RegistroGenerosConectorState
               children: [
                 const Icon(
                   Icons.error_outline,
-                  color: Color(0xFFB3262D),
+                  color: rojoPrincipal,
                   size: 48,
                 ),
                 const SizedBox(height: 12),
-                Text(_error!),
+                Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 16),
-                FilledButton(
+                FilledButton.icon(
                   onPressed: _cargarGeneros,
                   style: FilledButton.styleFrom(
-                    backgroundColor:
-                        const Color(0xFFB3262D),
+                    backgroundColor: rojoPrincipal,
+                    foregroundColor: Colors.white,
                   ),
-                  child: const Text('Reintentar'),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Reintentar'),
                 ),
               ],
             ),
@@ -140,10 +203,11 @@ class _RegistroGenerosConectorState
       );
     }
 
+    // Formulario conectado a los servicios.
     return FormRegistroView(
       generos: _generos,
       onAgregarGenero: _abrirAgregarGenero,
-      onGuardar: widget.onGuardar,
+      onGuardar: _guardarPelicula,
     );
   }
 }
