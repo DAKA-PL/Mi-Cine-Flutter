@@ -8,6 +8,7 @@ import '../../features/auth/presentation/auth_home_screen.dart';
 
 // Pantalla de registros de películas.
 import '../../features/registros/presentation/views/registro_generos_conector.dart';
+import '../../features/registros/presentation/views/historial_registros_view.dart';
 
 class AppRouter {
   AppRouter._();
@@ -72,6 +73,13 @@ class AppRouter {
           builder: (context, state) =>
               const RegistroGenerosConector(),
         ),
+        // Historial de registros.
+        GoRoute(
+          path: '/historial',
+          name: 'historial',
+          builder: (context, state) =>
+          const HistorialRegistrosView(),
+          ),
       ],
     );
   }
