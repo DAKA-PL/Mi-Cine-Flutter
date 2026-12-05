@@ -1,9 +1,14 @@
+
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/auth_view_model.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/auth/presentation/auth_home_screen.dart';
+
+// Pantalla de registros de películas.
+import '../../features/registros/presentation/views/registro_generos_conector.dart';
+import '../../features/registros/presentation/views/historial_registros_view.dart';
 
 class AppRouter {
   AppRouter._();
@@ -37,6 +42,7 @@ class AppRouter {
       },
 
       routes: [
+        // Pantalla principal.
         GoRoute(
           path: '/',
           name: 'home',
@@ -44,6 +50,7 @@ class AppRouter {
               const AuthHomeScreen(),
         ),
 
+        // Iniciar sesión.
         GoRoute(
           path: '/login',
           name: 'login',
@@ -51,12 +58,28 @@ class AppRouter {
               const LoginScreen(),
         ),
 
+        // Registrar usuario.
         GoRoute(
           path: '/register',
           name: 'register',
           builder: (context, state) =>
               const RegisterScreen(),
         ),
+
+        // Agregar película a Mi Cine.
+        GoRoute(
+          path: '/registro-nuevo',
+          name: 'registroNuevo',
+          builder: (context, state) =>
+              const RegistroGenerosConector(),
+        ),
+        // Historial de registros.
+        GoRoute(
+          path: '/historial',
+          name: 'historial',
+          builder: (context, state) =>
+          const HistorialRegistrosView(),
+          ),
       ],
     );
   }
