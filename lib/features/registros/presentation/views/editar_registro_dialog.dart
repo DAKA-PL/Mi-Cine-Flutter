@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/datasources/registro_genero_datasource.dart';
-import '../../data/datasources/registro_remote_datasource.dart';
-import '../../data/repositories/registro_repository_impl.dart';
 import '../../domain/entities/historial_pelicula.dart';
 import '../../domain/entities/registro.dart';
 import '../widgets/rating_stars.dart';
@@ -13,9 +11,16 @@ import '../widgets/registro_opcion.dart';
 class EditarRegistroDialog extends StatefulWidget {
   final HistorialPelicula pelicula;
 
+  final Future<bool> Function({
+    required String generoId,
+    required EstadoRegistro estado,
+    int? calificacion,
+  }) onActualizar;
+
   const EditarRegistroDialog({
     super.key,
     required this.pelicula,
+    required this.onActualizar,
   });
 
   @override
@@ -28,7 +33,6 @@ class _EditarRegistroDialogState
   static const rojo = Color(0xFFB3262D);
 
   late final RegistroGeneroDatasource _generoDatasource;
-  late final RegistroRepositoryImpl _repository;
 
   List<RegistroOpcion> _generos = [];
   String? _generoId;
@@ -38,6 +42,8 @@ class _EditarRegistroDialogState
 
   bool _cargando = true;
   bool _guardando = false;
+  bool _errorCargaGeneros = false;
+
   String? _error;
 
   @override
@@ -47,9 +53,6 @@ class _EditarRegistroDialogState
     final cliente = Supabase.instance.client;
 
     _generoDatasource = RegistroGeneroDatasource(cliente);
-    _repository = RegistroRepositoryImpl(
-      RegistroRemoteDataSource(cliente),
-    );
 
     _generoId = widget.pelicula.generoId;
     _estado = widget.pelicula.estado;
@@ -58,6 +61,7 @@ class _EditarRegistroDialogState
     _cargarGeneros();
   }
 
+  // Cargar las opciones disponibles.
   Future<void> _cargarGeneros() async {
     try {
       final resultado =
@@ -68,19 +72,25 @@ class _EditarRegistroDialogState
       setState(() {
         _generos = resultado;
         _cargando = false;
+        _errorCargaGeneros = false;
       });
     } catch (_) {
       if (!mounted) return;
 
       setState(() {
-        _error = 'No se pudieron cargar los géneros.';
+        _error =
+            'No se pudieron cargar los géneros.';
         _cargando = false;
+        _errorCargaGeneros = true;
       });
     }
   }
 
+  // Guardar mediante el callback del ViewModel.
   Future<void> _guardar() async {
-    if (_guardando) return;
+    if (_guardando || _cargando || _errorCargaGeneros) {
+      return;
+    }
 
     if (_generoId == null ||
         !_generos.any((g) => g.id == _generoId)) {
@@ -91,7 +101,7 @@ class _EditarRegistroDialogState
     }
 
     if (_estado == EstadoRegistro.vista &&
-        _calificacion == 0) {
+        (_calificacion < 1 || _calificacion > 5)) {
       setState(() {
         _error =
             'Debes seleccionar entre 1 y 5 estrellas.';
@@ -105,9 +115,8 @@ class _EditarRegistroDialogState
     });
 
     try {
-      await _repository.actualizarRegistro(
-        id: widget.pelicula.registroId,
-        peliculaId: widget.pelicula.peliculaId,
+      // La ventana no accede al Repository.
+      final actualizado = await widget.onActualizar(
         generoId: _generoId!,
         estado: _estado,
         calificacion: _estado == EstadoRegistro.vista
@@ -117,7 +126,15 @@ class _EditarRegistroDialogState
 
       if (!mounted) return;
 
-      Navigator.of(context).pop(true);
+      if (actualizado) {
+        Navigator.of(context).pop(true);
+      } else {
+        setState(() {
+          _error =
+              'No se pudo confirmar la actualización. '
+              'Revisa los datos e intenta nuevamente.';
+        });
+      }
     } catch (_) {
       if (!mounted) return;
 
@@ -126,7 +143,9 @@ class _EditarRegistroDialogState
       });
     } finally {
       if (mounted) {
-        setState(() => _guardando = false);
+        setState(() {
+          _guardando = false;
+        });
       }
     }
   }
@@ -149,6 +168,7 @@ class _EditarRegistroDialogState
             crossAxisAlignment:
                 CrossAxisAlignment.start,
             children: [
+              // Título de la película.
               Text(
                 widget.pelicula.titulo,
                 style: const TextStyle(
@@ -156,6 +176,7 @@ class _EditarRegistroDialogState
                   fontWeight: FontWeight.bold,
                 ),
               ),
+
               const SizedBox(height: 20),
 
               if (_cargando)
@@ -165,6 +186,7 @@ class _EditarRegistroDialogState
                   ),
                 )
               else ...[
+                // Género.
                 const Text('Género'),
                 const SizedBox(height: 8),
 
@@ -193,6 +215,8 @@ class _EditarRegistroDialogState
                 ),
 
                 const SizedBox(height: 20),
+
+                // Estado.
                 const Text('Estado'),
                 const SizedBox(height: 8),
 
@@ -218,9 +242,11 @@ class _EditarRegistroDialogState
                         },
                 ),
 
+                // Estrellas solo si está vista.
                 if (_estado == EstadoRegistro.vista) ...[
                   const SizedBox(height: 20),
                   const Text('Calificación'),
+                  const SizedBox(height: 8),
 
                   RatingStars(
                     valor: _calificacion,
@@ -235,11 +261,15 @@ class _EditarRegistroDialogState
                 ],
               ],
 
+              // Mensaje de validación.
               if (_error != null) ...[
                 const SizedBox(height: 16),
+
                 Text(
                   _error!,
-                  style: const TextStyle(color: rojo),
+                  style: const TextStyle(
+                    color: rojo,
+                  ),
                 ),
               ],
             ],
@@ -253,9 +283,11 @@ class _EditarRegistroDialogState
               : () => Navigator.of(context).pop(false),
           child: const Text('Cancelar'),
         ),
+
         FilledButton(
-          onPressed: _guardando || _cargando ||
-                  _error == 'No se pudieron cargar los géneros.'
+          onPressed: _guardando ||
+                  _cargando ||
+                  _errorCargaGeneros
               ? null
               : _guardar,
           style: FilledButton.styleFrom(
