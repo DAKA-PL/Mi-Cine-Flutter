@@ -23,7 +23,7 @@ class RegistroModel extends Registro {
         json['estado'] as String,
       ),
       calificacion: (json['calificacion'] as num?)?.toInt(),
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt: DateTime.parse(json['fecha_registro'] as String),
     );
   }
 
@@ -36,7 +36,7 @@ class RegistroModel extends Registro {
       'genero_id': generoId,
       'estado': estado.name,
       'calificacion': calificacion,
-      'created_at': createdAt.toUtc().toIso8601String(),
+      'fecha_registro': createdAt.toIso8601String(),
     };
   }
 

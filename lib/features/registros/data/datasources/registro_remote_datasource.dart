@@ -27,10 +27,10 @@ class RegistroRemoteDataSource {
     final usuarioId = _usuarioId;
 
     final respuesta = await _supabase
-        .from('registros')
+        .from('registros_peliculas')
         .select()
         .eq('usuario_id', usuarioId)
-        .order('created_at', ascending: false);
+        .order('fecha_registro', ascending: false);
 
     return respuesta
         .map((json) => RegistroModel.fromJson(json))
@@ -46,7 +46,7 @@ class RegistroRemoteDataSource {
   }) async {
     final usuarioId = _usuarioId;
 
-    await _supabase.from('registros').insert({
+    await _supabase.from('registros_peliculas').insert({
       'usuario_id': usuarioId,
       'pelicula_id': peliculaId,
       'genero_id': generoId,
@@ -66,7 +66,7 @@ class RegistroRemoteDataSource {
     final usuarioId = _usuarioId;
 
     await _supabase
-        .from('registros')
+        .from('registros_peliculas')
         .update({
           'pelicula_id': peliculaId,
           'genero_id': generoId,
@@ -82,7 +82,7 @@ class RegistroRemoteDataSource {
     final usuarioId = _usuarioId;
 
     await _supabase
-        .from('registros')
+        .from('registros_peliculas')
         .delete()
         .eq('id', id)
         .eq('usuario_id', usuarioId);
