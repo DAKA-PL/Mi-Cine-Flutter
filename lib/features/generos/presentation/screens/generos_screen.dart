@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import '../../../../core/widgets/empty_view.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
+import '../../domain/entities/genero.dart';
 import '../viewmodels/genero_view_model.dart';
+import '../widgets/genero_form_dialog.dart';
 
 class GenerosScreen extends StatefulWidget {
   const GenerosScreen({super.key});
@@ -25,9 +27,90 @@ class _GenerosScreenState extends State<GenerosScreen> {
     });
   }
 
+  Future<void> _abrirFormulario({Genero? genero}) async {
+    final viewModel = context.read<GeneroViewModel>();
+
+    final resultado = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) {
+        return ChangeNotifierProvider.value(
+          value: viewModel,
+          child: GeneroFormDialog(genero: genero),
+        );
+      },
+    );
+
+    if (!mounted) return;
+
+    if (resultado == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            genero == null
+                ? 'Género creado correctamente.'
+                : 'Género actualizado correctamente.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _eliminarGenero(Genero genero) async {
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Eliminar género'),
+          content: Text(
+            '¿Estás seguro de que deseas eliminar "${genero.nombre}"?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
+              child: const Text('Eliminar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted || confirmado != true) return;
+
+    final viewModel = context.read<GeneroViewModel>();
+
+    final resultado = await viewModel.eliminarGenero(genero.id);
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          resultado
+              ? 'Género eliminado correctamente.'
+              : viewModel.errorMessage ?? 'No se pudo eliminar el género.',
+        ),
+      ),
+    );
+
+    if (!resultado) {
+      viewModel.limpiarError();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<GeneroViewModel>();
+
+    final ocupado = viewModel.isLoading || viewModel.isSaving;
 
     return Scaffold(
       appBar: AppBar(
@@ -35,14 +118,27 @@ class _GenerosScreenState extends State<GenerosScreen> {
         actions: [
           IconButton(
             tooltip: 'Actualizar géneros',
-            onPressed: viewModel.isLoading || viewModel.isSaving
-                ? null
-                : () => viewModel.cargarGeneros(),
+            onPressed: ocupado ? null : () => viewModel.cargarGeneros(),
             icon: const Icon(Icons.refresh),
           ),
         ],
       ),
-      body: _buildBody(viewModel),
+
+      body: Column(
+        children: [
+          if (viewModel.isSaving) const LinearProgressIndicator(),
+
+          Expanded(child: _buildBody(viewModel)),
+        ],
+      ),
+
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Agregar género',
+        onPressed: ocupado || viewModel.errorMessage != null
+            ? null
+            : () => _abrirFormulario(),
+        child: const Icon(Icons.add),
+      ),
     );
   }
 
@@ -58,7 +154,7 @@ class _GenerosScreenState extends State<GenerosScreen> {
       );
     }
 
-    if (viewModel.isEmpty) {
+    if (viewModel.generos.isEmpty) {
       return const EmptyView(
         message: 'No hay géneros registrados.',
         icon: Icons.movie_outlined,
@@ -69,7 +165,7 @@ class _GenerosScreenState extends State<GenerosScreen> {
       onRefresh: viewModel.cargarGeneros,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
         itemCount: viewModel.generos.length,
         separatorBuilder: (context, index) {
           return const SizedBox(height: 8);
@@ -85,6 +181,28 @@ class _GenerosScreenState extends State<GenerosScreen> {
                 genero.descripcion?.isNotEmpty == true
                     ? genero.descripcion!
                     : 'Sin descripción',
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Editar género',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: viewModel.isSaving
+                        ? null
+                        : () => _abrirFormulario(genero: genero),
+                  ),
+                  IconButton(
+                    tooltip: 'Eliminar género',
+                    icon: Icon(
+                      Icons.delete_outline,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    onPressed: viewModel.isSaving
+                        ? null
+                        : () => _eliminarGenero(genero),
+                  ),
+                ],
               ),
             ),
           );
