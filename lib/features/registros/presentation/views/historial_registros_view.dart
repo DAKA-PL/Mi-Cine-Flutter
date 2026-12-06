@@ -45,11 +45,46 @@ class _HistorialContenido extends StatefulWidget {
 class _HistorialContenidoState
     extends State<_HistorialContenido> {
   static const Color rojo = Color(0xFFB3262D);
-  static const Color fondo = Color(0xFFF5F5F5);
   static const Color dorado = Color(0xFFD6A32B);
+  static const Color rosaOscuro = Color(0xFFFFB3B5);
+
+  bool get _esOscuro =>
+      Theme.of(context).brightness == Brightness.dark;
+
+  Color get _colorPrincipal => _esOscuro ? rosaOscuro : rojo;
+
+  Color get _colorFondo => _esOscuro
+      ? const Color(0xFF121212)
+      : const Color(0xFFF5F5F5);
+
+  Color get _colorTarjeta => _esOscuro
+      ? const Color(0xFF202020)
+      : Colors.white;
+
+  Color get _colorTexto => _esOscuro
+      ? Colors.white
+      : const Color(0xFF212121);
+
+  Color get _colorSecundario => _esOscuro
+      ? const Color(0xFFBDBDBD)
+      : const Color(0xFF666666);
+
+  Color get _colorBorde => _esOscuro
+      ? const Color(0xFF505050)
+      : const Color(0xFFCCCCCC);
+
 
   String _filtro = 'todas';
+  String _busqueda = '';
+  bool _mostrarBuscador = false;
+  final TextEditingController _busquedaController = TextEditingController();
   final Set<String> _eliminandoIds = {};
+
+  @override
+  void dispose() {
+    _busquedaController.dispose();
+    super.dispose();
+  }
 
   // Actualizar el historial mediante el ViewModel.
   Future<void> _recargar() async {
@@ -95,26 +130,25 @@ class _HistorialContenidoState
     final viewModel = context.read<HistorialViewModel>();
 
     
-final actualizado = await showDialog<bool>(
-  context: context,
-  builder: (_) => EditarRegistroDialog(
-    pelicula: pelicula,
-    onActualizar: ({
-      required String generoId,
-      required EstadoRegistro estado,
-      int? calificacion,
-    }) {
-      return viewModel.actualizarRegistro(
-        id: pelicula.registroId,
-        peliculaId: pelicula.peliculaId,
-        generoId: generoId,
-        estado: estado,
-        calificacion: calificacion,
-      );
-    },
-  ),
-);
-
+    final actualizado = await showDialog<bool>(
+      context: context,
+      builder: (_) => EditarRegistroDialog(
+        pelicula: pelicula,
+        onActualizar: ({
+          required String generoId,
+          required EstadoRegistro estado,
+          int? calificacion,
+        }) {
+          return viewModel.actualizarRegistro(
+            id: pelicula.registroId,
+            peliculaId: pelicula.peliculaId,
+            generoId: generoId,
+            estado: estado,
+            calificacion: calificacion,
+          );
+        },
+      ),
+    );
 
     if (!mounted) return;
 
@@ -149,19 +183,28 @@ final actualizado = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('Eliminar registro'),
+          backgroundColor: _colorTarjeta,
+          surfaceTintColor: Colors.transparent,
+          title: Text(
+            'Eliminar registro',
+            style: TextStyle(color: _colorTexto),
+          ),
           content: Text(
             '¿Deseas eliminar "${pelicula.titulo}" '
             'de tu historial?\n\n'
             'Esta acción no se puede deshacer.\n\n'
             'La película seguirá existiendo '
             'en el catálogo.',
+            style: TextStyle(color: _colorSecundario),
           ),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop(false);
               },
+              style: TextButton.styleFrom(
+                foregroundColor: _colorPrincipal,
+              ),
               child: const Text('Cancelar'),
             ),
             FilledButton.icon(
@@ -245,7 +288,8 @@ final actualizado = await showDialog<bool>(
         _eliminandoIds.contains(pelicula.registroId);
 
     return Card(
-      color: Colors.white,
+      color: _colorTarjeta,
+      surfaceTintColor: Colors.transparent,
       elevation: 1,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
@@ -261,9 +305,9 @@ final actualizado = await showDialog<bool>(
               crossAxisAlignment:
                   CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.movie_outlined,
-                  color: rojo,
+                  color: _colorPrincipal,
                   size: 30,
                 ),
                 const SizedBox(width: 10),
@@ -275,16 +319,17 @@ final actualizado = await showDialog<bool>(
                     children: [
                       Text(
                         pelicula.titulo,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
+                          color: _colorTexto,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         pelicula.generoNombre,
-                        style: const TextStyle(
-                          color: Colors.black54,
+                        style: TextStyle(
+                          color: _colorSecundario,
                         ),
                       ),
                     ],
@@ -298,12 +343,20 @@ final actualizado = await showDialog<bool>(
                     vista ? 'Vista' : 'Pendiente',
                   ),
                   backgroundColor: vista
-                      ? const Color(0xFFE4F3E8)
-                      : const Color(0xFFF2EBDD),
+                      ? (_esOscuro
+                          ? const Color(0xFF254734)
+                          : const Color(0xFFE4F3E8))
+                      : (_esOscuro
+                          ? const Color(0xFF55401D)
+                          : const Color(0xFFF2EBDD)),
                   labelStyle: TextStyle(
                     color: vista
-                        ? const Color(0xFF286D3C)
-                        : const Color(0xFF85631B),
+                        ? (_esOscuro
+                            ? const Color(0xFFB7E8C7)
+                            : const Color(0xFF286D3C))
+                        : (_esOscuro
+                            ? const Color(0xFFFFDFA0)
+                            : const Color(0xFF85631B)),
                   ),
                   side: BorderSide.none,
                 ),
@@ -317,14 +370,14 @@ final actualizado = await showDialog<bool>(
               _estrellas(pelicula.calificacion!),
             ],
 
-            const Divider(height: 24),
+            Divider(height: 24, color: _colorBorde),
 
             // Fecha del registro.
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.calendar_today_outlined,
-                  color: Colors.grey,
+                  color: _colorSecundario,
                   size: 16,
                 ),
                 const SizedBox(width: 7),
@@ -332,8 +385,8 @@ final actualizado = await showDialog<bool>(
                   _formatearFecha(
                     pelicula.fechaRegistro,
                   ),
-                  style: const TextStyle(
-                    color: Colors.black54,
+                  style: TextStyle(
+                    color: _colorSecundario,
                     fontSize: 13,
                   ),
                 ),
@@ -360,9 +413,9 @@ final actualizado = await showDialog<bool>(
                     ),
                     label: const Text('Editar'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: rojo,
-                      side: const BorderSide(
-                        color: rojo,
+                      foregroundColor: _colorPrincipal,
+                      side: BorderSide(
+                        color: _colorPrincipal,
                       ),
                     ),
                   ),
@@ -389,9 +442,9 @@ final actualizado = await showDialog<bool>(
                           : 'Eliminar',
                     ),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: rojo,
-                      side: const BorderSide(
-                        color: rojo,
+                      foregroundColor: _colorPrincipal,
+                      side: BorderSide(
+                        color: _colorPrincipal,
                       ),
                     ),
                   ),
@@ -420,7 +473,7 @@ final actualizado = await showDialog<bool>(
             Icon(
               icono,
               size: 54,
-              color: rojo,
+              color: _colorPrincipal,
             ),
 
             const SizedBox(height: 14),
@@ -428,9 +481,10 @@ final actualizado = await showDialog<bool>(
             Text(
               titulo,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
+                color: _colorTexto,
               ),
             ),
 
@@ -439,8 +493,8 @@ final actualizado = await showDialog<bool>(
             Text(
               descripcion,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.black54,
+              style: TextStyle(
+                color: _colorSecundario,
               ),
             ),
 
@@ -453,6 +507,7 @@ final actualizado = await showDialog<bool>(
                 label: const Text('Reintentar'),
                 style: FilledButton.styleFrom(
                   backgroundColor: rojo,
+                  foregroundColor: Colors.white,
                 ),
               ),
             ],
@@ -467,15 +522,22 @@ final actualizado = await showDialog<bool>(
     // Escuchar los cambios del ViewModel.
     final viewModel = context.watch<HistorialViewModel>();
 
-    final filtradas =
-        viewModel.filtrarPorEstado(_filtro);
+    // Combinar búsqueda por título con el filtro de estado.
+    final filtradasPorEstado = viewModel.filtrarPorEstado(_filtro);
+    final consulta = _busqueda.trim().toLowerCase();
+    final filtradas = consulta.isEmpty
+        ? filtradasPorEstado
+        : filtradasPorEstado.where((pelicula) {
+            return pelicula.titulo.toLowerCase().contains(consulta);
+          }).toList();
 
     return Scaffold(
-      backgroundColor: fondo,
+      backgroundColor: _colorFondo,
 
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: rojo,
+        backgroundColor: _colorTarjeta,
+        foregroundColor: _colorPrincipal,
+        surfaceTintColor: Colors.transparent,
         title: const Text(
           'Mi historial',
           style: TextStyle(
@@ -483,6 +545,19 @@ final actualizado = await showDialog<bool>(
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: _mostrarBuscador ? 'Cerrar búsqueda' : 'Buscar películas',
+            icon: Icon(_mostrarBuscador ? Icons.close : Icons.search),
+            onPressed: () {
+              setState(() {
+                _mostrarBuscador = !_mostrarBuscador;
+                if (!_mostrarBuscador) {
+                  _busquedaController.clear();
+                  _busqueda = '';
+                }
+              });
+            },
+          ),
           IconButton(
             onPressed: _recargar,
             tooltip: 'Actualizar historial',
@@ -495,18 +570,60 @@ final actualizado = await showDialog<bool>(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Encabezado.
-          const Padding(
-            padding: EdgeInsets.fromLTRB(
-              16, 20, 16, 8,
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
             child: Text(
               'Tus películas guardadas',
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
+                color: _colorTexto,
               ),
             ),
           ),
+
+          // Campo de búsqueda activado desde la lupa.
+          if (_mostrarBuscador)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: TextField(
+                controller: _busquedaController,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                style: TextStyle(color: _colorTexto),
+                cursorColor: _colorPrincipal,
+                onChanged: (valor) => setState(() => _busqueda = valor),
+                decoration: InputDecoration(
+                  hintText: 'Buscar película por título',
+                  hintStyle: TextStyle(color: _colorSecundario),
+                  prefixIcon: Icon(Icons.search, color: _colorPrincipal),
+                  suffixIcon: _busqueda.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Limpiar búsqueda',
+                          icon: Icon(Icons.clear, color: _colorSecundario),
+                          onPressed: () {
+                            _busquedaController.clear();
+                            setState(() => _busqueda = '');
+                          },
+                        ),
+                  filled: true,
+                  fillColor: _colorTarjeta,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: _colorBorde),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: _colorBorde),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: _colorPrincipal, width: 2),
+                  ),
+                ),
+              ),
+            ),
 
           // Filtros.
           Padding(
@@ -537,7 +654,7 @@ final actualizado = await showDialog<bool>(
                       WidgetState.selected,
                     )
                         ? Colors.white
-                        : rojo;
+                        : _colorPrincipal;
                   },
                 ),
 
@@ -548,8 +665,11 @@ final actualizado = await showDialog<bool>(
                       WidgetState.selected,
                     )
                         ? rojo
-                        : Colors.white;
+                        : _colorTarjeta;
                   },
+                ),
+                side: WidgetStatePropertyAll(
+                  BorderSide(color: _colorBorde),
                 ),
               ),
 
@@ -569,9 +689,9 @@ final actualizado = await showDialog<bool>(
                         EstadoHistorial.inicial ||
                     viewModel.estado ==
                         EstadoHistorial.cargando) {
-                  return const Center(
+                  return Center(
                     child: CircularProgressIndicator(
-                      color: rojo,
+                      color: _colorPrincipal,
                     ),
                   );
                 }
@@ -592,15 +712,16 @@ final actualizado = await showDialog<bool>(
                     Icons.movie_filter_outlined,
                     'No hay películas para mostrar',
                     viewModel.peliculas.isEmpty
-                        ? 'Agrega una película '
-                            'para comenzar.'
-                        : 'No hay películas '
-                            'en este estado.',
+                        ? 'Agrega una película para comenzar.'
+                        : consulta.isNotEmpty
+                            ? 'No hay resultados para "$_busqueda". '
+                                'Prueba con otro título o cambia el filtro.'
+                            : 'No hay películas en este estado.',
                   );
                 }
 
                 return RefreshIndicator(
-                  color: rojo,
+                  color: _colorPrincipal,
                   onRefresh: _recargar,
                   child: ListView.separated(
                     physics:
