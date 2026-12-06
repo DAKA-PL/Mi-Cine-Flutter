@@ -75,7 +75,16 @@ class _HistorialContenidoState
 
 
   String _filtro = 'todas';
+  String _busqueda = '';
+  bool _mostrarBuscador = false;
+  final TextEditingController _busquedaController = TextEditingController();
   final Set<String> _eliminandoIds = {};
+
+  @override
+  void dispose() {
+    _busquedaController.dispose();
+    super.dispose();
+  }
 
   // Actualizar el historial mediante el ViewModel.
   Future<void> _recargar() async {
@@ -513,8 +522,14 @@ class _HistorialContenidoState
     // Escuchar los cambios del ViewModel.
     final viewModel = context.watch<HistorialViewModel>();
 
-    final filtradas =
-        viewModel.filtrarPorEstado(_filtro);
+    // Combinar búsqueda por título con el filtro de estado.
+    final filtradasPorEstado = viewModel.filtrarPorEstado(_filtro);
+    final consulta = _busqueda.trim().toLowerCase();
+    final filtradas = consulta.isEmpty
+        ? filtradasPorEstado
+        : filtradasPorEstado.where((pelicula) {
+            return pelicula.titulo.toLowerCase().contains(consulta);
+          }).toList();
 
     return Scaffold(
       backgroundColor: _colorFondo,
@@ -530,6 +545,19 @@ class _HistorialContenidoState
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: _mostrarBuscador ? 'Cerrar búsqueda' : 'Buscar películas',
+            icon: Icon(_mostrarBuscador ? Icons.close : Icons.search),
+            onPressed: () {
+              setState(() {
+                _mostrarBuscador = !_mostrarBuscador;
+                if (!_mostrarBuscador) {
+                  _busquedaController.clear();
+                  _busqueda = '';
+                }
+              });
+            },
+          ),
           IconButton(
             onPressed: _recargar,
             tooltip: 'Actualizar historial',
@@ -553,6 +581,49 @@ class _HistorialContenidoState
               ),
             ),
           ),
+
+          // Campo de búsqueda activado desde la lupa.
+          if (_mostrarBuscador)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: TextField(
+                controller: _busquedaController,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                style: TextStyle(color: _colorTexto),
+                cursorColor: _colorPrincipal,
+                onChanged: (valor) => setState(() => _busqueda = valor),
+                decoration: InputDecoration(
+                  hintText: 'Buscar película por título',
+                  hintStyle: TextStyle(color: _colorSecundario),
+                  prefixIcon: Icon(Icons.search, color: _colorPrincipal),
+                  suffixIcon: _busqueda.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Limpiar búsqueda',
+                          icon: Icon(Icons.clear, color: _colorSecundario),
+                          onPressed: () {
+                            _busquedaController.clear();
+                            setState(() => _busqueda = '');
+                          },
+                        ),
+                  filled: true,
+                  fillColor: _colorTarjeta,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: _colorBorde),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: _colorBorde),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: _colorPrincipal, width: 2),
+                  ),
+                ),
+              ),
+            ),
 
           // Filtros.
           Padding(
@@ -641,10 +712,11 @@ class _HistorialContenidoState
                     Icons.movie_filter_outlined,
                     'No hay películas para mostrar',
                     viewModel.peliculas.isEmpty
-                        ? 'Agrega una película '
-                            'para comenzar.'
-                        : 'No hay películas '
-                            'en este estado.',
+                        ? 'Agrega una película para comenzar.'
+                        : consulta.isNotEmpty
+                            ? 'No hay resultados para "$_busqueda". '
+                                'Prueba con otro título o cambia el filtro.'
+                            : 'No hay películas en este estado.',
                   );
                 }
 
