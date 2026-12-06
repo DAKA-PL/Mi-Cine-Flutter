@@ -30,7 +30,8 @@ class EditarRegistroDialog extends StatefulWidget {
 
 class _EditarRegistroDialogState
     extends State<EditarRegistroDialog> {
-  static const rojo = Color(0xFFB3262D);
+  static const Color rojo = Color(0xFFB3262D);
+  static const Color rosa = Color(0xFFFFB3B5);
 
   late final RegistroGeneroDatasource _generoDatasource;
 
@@ -46,12 +47,32 @@ class _EditarRegistroDialogState
 
   String? _error;
 
+  bool get _esOscuro =>
+      Theme.of(context).brightness == Brightness.dark;
+
+  Color get _colorPrincipal => _esOscuro ? rosa : rojo;
+
+  Color get _colorFondo => _esOscuro
+      ? const Color(0xFF202020)
+      : Colors.white;
+
+  Color get _colorCampo => _esOscuro
+      ? const Color(0xFF2C2C2C)
+      : const Color(0xFFF9F9F9);
+
+  Color get _colorTexto => _esOscuro
+      ? Colors.white
+      : const Color(0xFF202020);
+
+  Color get _colorBorde => _esOscuro
+      ? const Color(0xFF666666)
+      : const Color(0xFFBBBBBB);
+
   @override
   void initState() {
     super.initState();
 
     final cliente = Supabase.instance.client;
-
     _generoDatasource = RegistroGeneroDatasource(cliente);
 
     _generoId = widget.pelicula.generoId;
@@ -61,7 +82,7 @@ class _EditarRegistroDialogState
     _cargarGeneros();
   }
 
-  // Cargar las opciones disponibles.
+  // Cargar los géneros disponibles.
   Future<void> _cargarGeneros() async {
     try {
       final resultado =
@@ -73,20 +94,20 @@ class _EditarRegistroDialogState
         _generos = resultado;
         _cargando = false;
         _errorCargaGeneros = false;
+        _error = null;
       });
     } catch (_) {
       if (!mounted) return;
 
       setState(() {
-        _error =
-            'No se pudieron cargar los géneros.';
+        _error = 'No se pudieron cargar los géneros.';
         _cargando = false;
         _errorCargaGeneros = true;
       });
     }
   }
 
-  // Guardar mediante el callback del ViewModel.
+  // Guardar utilizando el callback del ViewModel.
   Future<void> _guardar() async {
     if (_guardando || _cargando || _errorCargaGeneros) {
       return;
@@ -103,8 +124,7 @@ class _EditarRegistroDialogState
     if (_estado == EstadoRegistro.vista &&
         (_calificacion < 1 || _calificacion > 5)) {
       setState(() {
-        _error =
-            'Debes seleccionar entre 1 y 5 estrellas.';
+        _error = 'Debes seleccionar entre 1 y 5 estrellas.';
       });
       return;
     }
@@ -115,7 +135,6 @@ class _EditarRegistroDialogState
     });
 
     try {
-      // La ventana no accede al Repository.
       final actualizado = await widget.onActualizar(
         generoId: _generoId!,
         estado: _estado,
@@ -156,38 +175,55 @@ class _EditarRegistroDialogState
         _generos.any((g) => g.id == _generoId);
 
     return AlertDialog(
-      title: const Text(
-        'Editar registro',
-        style: TextStyle(color: rojo),
+      backgroundColor: _colorFondo,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
       ),
+
+      title: Text(
+        'Editar registro',
+        style: TextStyle(
+          color: _colorPrincipal,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+
       content: SizedBox(
         width: 400,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment:
-                CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Título de la película.
               Text(
                 widget.pelicula.titulo,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
+                  color: _colorTexto,
                 ),
               ),
 
               const SizedBox(height: 20),
 
               if (_cargando)
-                const Center(
+                Center(
                   child: CircularProgressIndicator(
-                    color: rojo,
+                    color: _colorPrincipal,
                   ),
                 )
               else ...[
                 // Género.
-                const Text('Género'),
+                Text(
+                  'Género',
+                  style: TextStyle(
+                    color: _colorTexto,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+
                 const SizedBox(height: 8),
 
                 DropdownButtonFormField<String>(
@@ -195,13 +231,36 @@ class _EditarRegistroDialogState
                       ? _generoId
                       : null,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    border: OutlineInputBorder(),
+                  dropdownColor: _colorCampo,
+                  style: TextStyle(color: _colorTexto),
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: _colorCampo,
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(
+                        color: _colorBorde,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(
+                        color: _colorPrincipal,
+                        width: 2,
+                      ),
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                   items: _generos.map((genero) {
                     return DropdownMenuItem<String>(
                       value: genero.id,
-                      child: Text(genero.nombre),
+                      child: Text(
+                        genero.nombre,
+                        style: TextStyle(color: _colorTexto),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     );
                   }).toList(),
                   onChanged: _guardando
@@ -217,7 +276,14 @@ class _EditarRegistroDialogState
                 const SizedBox(height: 20),
 
                 // Estado.
-                const Text('Estado'),
+                Text(
+                  'Estado',
+                  style: TextStyle(
+                    color: _colorTexto,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+
                 const SizedBox(height: 8),
 
                 SegmentedButton<EstadoRegistro>(
@@ -232,6 +298,31 @@ class _EditarRegistroDialogState
                     ),
                   ],
                   selected: {_estado},
+                  style: ButtonStyle(
+                    foregroundColor:
+                        WidgetStateProperty.resolveWith<Color>(
+                      (states) {
+                        return states.contains(
+                          WidgetState.selected,
+                        )
+                            ? Colors.white
+                            : _colorPrincipal;
+                      },
+                    ),
+                    backgroundColor:
+                        WidgetStateProperty.resolveWith<Color>(
+                      (states) {
+                        return states.contains(
+                          WidgetState.selected,
+                        )
+                            ? rojo
+                            : _colorCampo;
+                      },
+                    ),
+                    side: WidgetStatePropertyAll(
+                      BorderSide(color: _colorBorde),
+                    ),
+                  ),
                   onSelectionChanged: _guardando
                       ? null
                       : (valores) {
@@ -242,10 +333,18 @@ class _EditarRegistroDialogState
                         },
                 ),
 
-                // Estrellas solo si está vista.
+                // Calificación.
                 if (_estado == EstadoRegistro.vista) ...[
                   const SizedBox(height: 20),
-                  const Text('Calificación'),
+
+                  Text(
+                    'Calificación',
+                    style: TextStyle(
+                      color: _colorTexto,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+
                   const SizedBox(height: 8),
 
                   RatingStars(
@@ -261,37 +360,56 @@ class _EditarRegistroDialogState
                 ],
               ],
 
-              // Mensaje de validación.
+              // Errores y validaciones.
               if (_error != null) ...[
                 const SizedBox(height: 16),
 
                 Text(
                   _error!,
-                  style: const TextStyle(
-                    color: rojo,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
                   ),
                 ),
+
+                if (_errorCargaGeneros) ...[
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: () {
+                      setState(() {
+                        _cargando = true;
+                        _error = null;
+                      });
+                      _cargarGeneros();
+                    },
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Reintentar'),
+                  ),
+                ],
               ],
             ],
           ),
         ),
       ),
+
       actions: [
         TextButton(
           onPressed: _guardando
               ? null
               : () => Navigator.of(context).pop(false),
+          style: TextButton.styleFrom(
+            foregroundColor: _colorPrincipal,
+          ),
           child: const Text('Cancelar'),
         ),
 
         FilledButton(
-          onPressed: _guardando ||
-                  _cargando ||
-                  _errorCargaGeneros
-              ? null
-              : _guardar,
+          onPressed:
+              _guardando || _cargando || _errorCargaGeneros
+                  ? null
+                  : _guardar,
           style: FilledButton.styleFrom(
             backgroundColor: rojo,
+            foregroundColor: Colors.white,
           ),
           child: Text(
             _guardando ? 'Guardando...' : 'Actualizar',

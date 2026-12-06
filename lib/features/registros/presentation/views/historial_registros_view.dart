@@ -45,8 +45,34 @@ class _HistorialContenido extends StatefulWidget {
 class _HistorialContenidoState
     extends State<_HistorialContenido> {
   static const Color rojo = Color(0xFFB3262D);
-  static const Color fondo = Color(0xFFF5F5F5);
   static const Color dorado = Color(0xFFD6A32B);
+  static const Color rosaOscuro = Color(0xFFFFB3B5);
+
+  bool get _esOscuro =>
+      Theme.of(context).brightness == Brightness.dark;
+
+  Color get _colorPrincipal => _esOscuro ? rosaOscuro : rojo;
+
+  Color get _colorFondo => _esOscuro
+      ? const Color(0xFF121212)
+      : const Color(0xFFF5F5F5);
+
+  Color get _colorTarjeta => _esOscuro
+      ? const Color(0xFF202020)
+      : Colors.white;
+
+  Color get _colorTexto => _esOscuro
+      ? Colors.white
+      : const Color(0xFF212121);
+
+  Color get _colorSecundario => _esOscuro
+      ? const Color(0xFFBDBDBD)
+      : const Color(0xFF666666);
+
+  Color get _colorBorde => _esOscuro
+      ? const Color(0xFF505050)
+      : const Color(0xFFCCCCCC);
+
 
   String _filtro = 'todas';
   final Set<String> _eliminandoIds = {};
@@ -95,26 +121,25 @@ class _HistorialContenidoState
     final viewModel = context.read<HistorialViewModel>();
 
     
-final actualizado = await showDialog<bool>(
-  context: context,
-  builder: (_) => EditarRegistroDialog(
-    pelicula: pelicula,
-    onActualizar: ({
-      required String generoId,
-      required EstadoRegistro estado,
-      int? calificacion,
-    }) {
-      return viewModel.actualizarRegistro(
-        id: pelicula.registroId,
-        peliculaId: pelicula.peliculaId,
-        generoId: generoId,
-        estado: estado,
-        calificacion: calificacion,
-      );
-    },
-  ),
-);
-
+    final actualizado = await showDialog<bool>(
+      context: context,
+      builder: (_) => EditarRegistroDialog(
+        pelicula: pelicula,
+        onActualizar: ({
+          required String generoId,
+          required EstadoRegistro estado,
+          int? calificacion,
+        }) {
+          return viewModel.actualizarRegistro(
+            id: pelicula.registroId,
+            peliculaId: pelicula.peliculaId,
+            generoId: generoId,
+            estado: estado,
+            calificacion: calificacion,
+          );
+        },
+      ),
+    );
 
     if (!mounted) return;
 
@@ -149,19 +174,28 @@ final actualizado = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('Eliminar registro'),
+          backgroundColor: _colorTarjeta,
+          surfaceTintColor: Colors.transparent,
+          title: Text(
+            'Eliminar registro',
+            style: TextStyle(color: _colorTexto),
+          ),
           content: Text(
             '¿Deseas eliminar "${pelicula.titulo}" '
             'de tu historial?\n\n'
             'Esta acción no se puede deshacer.\n\n'
             'La película seguirá existiendo '
             'en el catálogo.',
+            style: TextStyle(color: _colorSecundario),
           ),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop(false);
               },
+              style: TextButton.styleFrom(
+                foregroundColor: _colorPrincipal,
+              ),
               child: const Text('Cancelar'),
             ),
             FilledButton.icon(
@@ -245,7 +279,8 @@ final actualizado = await showDialog<bool>(
         _eliminandoIds.contains(pelicula.registroId);
 
     return Card(
-      color: Colors.white,
+      color: _colorTarjeta,
+      surfaceTintColor: Colors.transparent,
       elevation: 1,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
@@ -261,9 +296,9 @@ final actualizado = await showDialog<bool>(
               crossAxisAlignment:
                   CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.movie_outlined,
-                  color: rojo,
+                  color: _colorPrincipal,
                   size: 30,
                 ),
                 const SizedBox(width: 10),
@@ -275,16 +310,17 @@ final actualizado = await showDialog<bool>(
                     children: [
                       Text(
                         pelicula.titulo,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
+                          color: _colorTexto,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         pelicula.generoNombre,
-                        style: const TextStyle(
-                          color: Colors.black54,
+                        style: TextStyle(
+                          color: _colorSecundario,
                         ),
                       ),
                     ],
@@ -298,12 +334,20 @@ final actualizado = await showDialog<bool>(
                     vista ? 'Vista' : 'Pendiente',
                   ),
                   backgroundColor: vista
-                      ? const Color(0xFFE4F3E8)
-                      : const Color(0xFFF2EBDD),
+                      ? (_esOscuro
+                          ? const Color(0xFF254734)
+                          : const Color(0xFFE4F3E8))
+                      : (_esOscuro
+                          ? const Color(0xFF55401D)
+                          : const Color(0xFFF2EBDD)),
                   labelStyle: TextStyle(
                     color: vista
-                        ? const Color(0xFF286D3C)
-                        : const Color(0xFF85631B),
+                        ? (_esOscuro
+                            ? const Color(0xFFB7E8C7)
+                            : const Color(0xFF286D3C))
+                        : (_esOscuro
+                            ? const Color(0xFFFFDFA0)
+                            : const Color(0xFF85631B)),
                   ),
                   side: BorderSide.none,
                 ),
@@ -317,14 +361,14 @@ final actualizado = await showDialog<bool>(
               _estrellas(pelicula.calificacion!),
             ],
 
-            const Divider(height: 24),
+            Divider(height: 24, color: _colorBorde),
 
             // Fecha del registro.
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.calendar_today_outlined,
-                  color: Colors.grey,
+                  color: _colorSecundario,
                   size: 16,
                 ),
                 const SizedBox(width: 7),
@@ -332,8 +376,8 @@ final actualizado = await showDialog<bool>(
                   _formatearFecha(
                     pelicula.fechaRegistro,
                   ),
-                  style: const TextStyle(
-                    color: Colors.black54,
+                  style: TextStyle(
+                    color: _colorSecundario,
                     fontSize: 13,
                   ),
                 ),
@@ -360,9 +404,9 @@ final actualizado = await showDialog<bool>(
                     ),
                     label: const Text('Editar'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: rojo,
-                      side: const BorderSide(
-                        color: rojo,
+                      foregroundColor: _colorPrincipal,
+                      side: BorderSide(
+                        color: _colorPrincipal,
                       ),
                     ),
                   ),
@@ -389,9 +433,9 @@ final actualizado = await showDialog<bool>(
                           : 'Eliminar',
                     ),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: rojo,
-                      side: const BorderSide(
-                        color: rojo,
+                      foregroundColor: _colorPrincipal,
+                      side: BorderSide(
+                        color: _colorPrincipal,
                       ),
                     ),
                   ),
@@ -420,7 +464,7 @@ final actualizado = await showDialog<bool>(
             Icon(
               icono,
               size: 54,
-              color: rojo,
+              color: _colorPrincipal,
             ),
 
             const SizedBox(height: 14),
@@ -428,9 +472,10 @@ final actualizado = await showDialog<bool>(
             Text(
               titulo,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
+                color: _colorTexto,
               ),
             ),
 
@@ -439,8 +484,8 @@ final actualizado = await showDialog<bool>(
             Text(
               descripcion,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.black54,
+              style: TextStyle(
+                color: _colorSecundario,
               ),
             ),
 
@@ -453,6 +498,7 @@ final actualizado = await showDialog<bool>(
                 label: const Text('Reintentar'),
                 style: FilledButton.styleFrom(
                   backgroundColor: rojo,
+                  foregroundColor: Colors.white,
                 ),
               ),
             ],
@@ -471,11 +517,12 @@ final actualizado = await showDialog<bool>(
         viewModel.filtrarPorEstado(_filtro);
 
     return Scaffold(
-      backgroundColor: fondo,
+      backgroundColor: _colorFondo,
 
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: rojo,
+        backgroundColor: _colorTarjeta,
+        foregroundColor: _colorPrincipal,
+        surfaceTintColor: Colors.transparent,
         title: const Text(
           'Mi historial',
           style: TextStyle(
@@ -495,15 +542,14 @@ final actualizado = await showDialog<bool>(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Encabezado.
-          const Padding(
-            padding: EdgeInsets.fromLTRB(
-              16, 20, 16, 8,
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
             child: Text(
               'Tus películas guardadas',
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
+                color: _colorTexto,
               ),
             ),
           ),
@@ -537,7 +583,7 @@ final actualizado = await showDialog<bool>(
                       WidgetState.selected,
                     )
                         ? Colors.white
-                        : rojo;
+                        : _colorPrincipal;
                   },
                 ),
 
@@ -548,8 +594,11 @@ final actualizado = await showDialog<bool>(
                       WidgetState.selected,
                     )
                         ? rojo
-                        : Colors.white;
+                        : _colorTarjeta;
                   },
+                ),
+                side: WidgetStatePropertyAll(
+                  BorderSide(color: _colorBorde),
                 ),
               ),
 
@@ -569,9 +618,9 @@ final actualizado = await showDialog<bool>(
                         EstadoHistorial.inicial ||
                     viewModel.estado ==
                         EstadoHistorial.cargando) {
-                  return const Center(
+                  return Center(
                     child: CircularProgressIndicator(
-                      color: rojo,
+                      color: _colorPrincipal,
                     ),
                   );
                 }
@@ -600,7 +649,7 @@ final actualizado = await showDialog<bool>(
                 }
 
                 return RefreshIndicator(
-                  color: rojo,
+                  color: _colorPrincipal,
                   onRefresh: _recargar,
                   child: ListView.separated(
                     physics:

@@ -1,17 +1,29 @@
 
+
 import 'package:go_router/go_router.dart';
 
+// Barra de navegación inferior.
+import '../widgets/mi_cine_bottom_nav.dart';
+
+// Autenticación.
 import '../../features/auth/presentation/auth_view_model.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/auth/presentation/auth_home_screen.dart';
 
+// Películas.
 import '../../features/peliculas/presentation/peliculas_screen.dart';
 import '../../features/peliculas/presentation/pelicula_detail_screen.dart';
 import '../../features/peliculas/presentation/pelicula_form_screen.dart';
-// Pantalla de registros de películas.
+
+// Registros e historial.
 import '../../features/registros/presentation/views/registro_generos_conector.dart';
 import '../../features/registros/presentation/views/historial_registros_view.dart';
+
+
+// Ajustes.
+import '../../features/ajustes/presentation/screens/ajustes_screen.dart';
+
 
 class AppRouter {
   AppRouter._();
@@ -21,13 +33,12 @@ class AppRouter {
       initialLocation: '/',
       refreshListenable: authViewModel,
 
+      // Mantener protegidas las pantallas privadas.
       redirect: (context, state) {
         final isAuthenticated = authViewModel.isAuthenticated;
 
         final isLogin = state.matchedLocation == '/login';
-
         final isRegister = state.matchedLocation == '/register';
-
         final isPublicRoute = isLogin || isRegister;
 
         if (!isAuthenticated && !isPublicRoute) {
@@ -42,72 +53,122 @@ class AppRouter {
       },
 
       routes: [
-        // Pantalla principal.
-        GoRoute(
-          path: '/',
-          name: 'home',
-          builder: (context, state) => const AuthHomeScreen(),
-        ),
-
-        // Iniciar sesión.
+        // Pantallas públicas sin barra inferior.
         GoRoute(
           path: '/login',
           name: 'login',
           builder: (context, state) => const LoginScreen(),
         ),
 
-        // Registrar usuario.
         GoRoute(
           path: '/register',
           name: 'register',
           builder: (context, state) => const RegisterScreen(),
         ),
 
-        GoRoute(
-          path: '/peliculas',
-          name: 'peliculas',
-          builder: (context, state) => const PeliculasScreen(),
-        ),
+        // Navegación principal con cuatro pestañas.
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, navigationShell) {
+            return MiCineBottomNav(
+              navigationShell: navigationShell,
+            );
+          },
 
-        GoRoute(
-          path: '/peliculas/nueva',
-          name: 'nueva-pelicula',
-          builder: (context, state) =>
-              PeliculaFormScreen(userId: authViewModel.user!.id),
-        ),
+          branches: [
+            // 1. INICIO
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/',
+                  name: 'home',
+                  builder: (context, state) =>
+                      const AuthHomeScreen(),
 
-        GoRoute(
-          path: '/peliculas/detalle/:id',
-          name: 'detalle-pelicula',
-          builder: (context, state) => PeliculaDetailScreen(
-            peliculaId: state.pathParameters['id']!,
-            userId: authViewModel.user!.id,
-          ),
-        ),
+                  // Rutas del catálogo de películas.
+                  routes: [
+                    GoRoute(
+                      path: 'peliculas',
+                      name: 'peliculas',
+                      builder: (context, state) =>
+                          const PeliculasScreen(),
 
-        GoRoute(
-          path: '/peliculas/editar/:id',
-          name: 'editar-pelicula',
-          builder: (context, state) => PeliculaFormScreen(
-            peliculaId: state.pathParameters['id']!,
-            userId: authViewModel.user!.id,
-          ),
-        ),
+                      routes: [
+                        GoRoute(
+                          path: 'nueva',
+                          name: 'nueva-pelicula',
+                          builder: (context, state) =>
+                              PeliculaFormScreen(
+                            userId: authViewModel.user!.id,
+                          ),
+                        ),
 
-        // Agregar película a Mi Cine.
-        GoRoute(
-          path: '/registro-nuevo',
-          name: 'registroNuevo',
-          builder: (context, state) =>
-              const RegistroGenerosConector(),
+                        GoRoute(
+                          path: 'detalle/:id',
+                          name: 'detalle-pelicula',
+                          builder: (context, state) =>
+                              PeliculaDetailScreen(
+                            peliculaId:
+                                state.pathParameters['id']!,
+                            userId: authViewModel.user!.id,
+                          ),
+                        ),
+
+                        GoRoute(
+                          path: 'editar/:id',
+                          name: 'editar-pelicula',
+                          builder: (context, state) =>
+                              PeliculaFormScreen(
+                            peliculaId:
+                                state.pathParameters['id']!,
+                            userId: authViewModel.user!.id,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+
+            // 2. AGREGAR PELÍCULA
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/registro-nuevo',
+                  name: 'registroNuevo',
+                  builder: (context, state) =>
+                      const RegistroGenerosConector(),
+                ),
+              ],
+            ),
+
+            // 3. HISTORIAL
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/historial',
+                  name: 'historial',
+                  builder: (context, state) =>
+                      const HistorialRegistrosView(),
+                ),
+              ],
+            ),
+
+           
+// 4. AJUSTES
+StatefulShellBranch(
+  routes: [
+    GoRoute(
+      path: '/ajustes',
+      name: 'ajustes',
+      builder: (context, state) =>
+          const AjustesScreen(),
+    ),
+  ],
+),
+
+          ],
         ),
-        // Historial de registros.
-        GoRoute(
-          path: '/historial',
-          name: 'historial',
-          builder: (context, state) =>
-          const HistorialRegistrosView(),
-          ),
       ],
     );
   }
