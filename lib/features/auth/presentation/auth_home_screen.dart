@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 
 import 'auth_view_model.dart';
 
@@ -91,8 +92,25 @@ class AuthHomeScreen extends StatelessWidget {
 
                 const SizedBox(height: 32),
 
-                if (viewModel.isLoading)
-                  const CircularProgressIndicator(color: _primaryColor),
+                FilledButton.icon(
+                  onPressed: viewModel.isLoading
+                      ? null
+                      : () => context.push('/peliculas'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _primaryColor,
+                    foregroundColor: _whiteColor,
+                    minimumSize: const Size(200, 52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                  ), 
+                  icon: const Icon(Icons.movie),
+                  label: const Text('Catálogo de películas'),
+                ),
+
+                const SizedBox(height: 24),
+
+                if (viewModel.isLoading) const CircularProgressIndicator(color: _primaryColor,),
 
                 if (viewModel.errorMessage != null) ...[
                   const SizedBox(height: 16),

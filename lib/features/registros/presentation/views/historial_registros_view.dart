@@ -1,0 +1,623 @@
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../data/datasources/historial_remote_datasource.dart';
+import '../../data/datasources/registro_remote_datasource.dart';
+import '../../data/repositories/registro_repository_impl.dart';
+import '../../domain/entities/historial_pelicula.dart';
+import '../../domain/entities/registro.dart';
+import '../viewmodels/historial_viewmodel.dart';
+import 'editar_registro_dialog.dart';
+
+// Pantalla principal: proporciona el ViewModel.
+class HistorialRegistrosView extends StatelessWidget {
+  const HistorialRegistrosView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) {
+        final cliente = Supabase.instance.client;
+
+        return HistorialViewModel(
+          HistorialRemoteDatasource(cliente),
+          repository: RegistroRepositoryImpl(
+            RegistroRemoteDataSource(cliente),
+          ),
+        )..cargarHistorial();
+      },
+      child: const _HistorialContenido(),
+    );
+  }
+}
+
+// Contenido visual del historial.
+class _HistorialContenido extends StatefulWidget {
+  const _HistorialContenido();
+
+  @override
+  State<_HistorialContenido> createState() =>
+      _HistorialContenidoState();
+}
+
+class _HistorialContenidoState
+    extends State<_HistorialContenido> {
+  static const Color rojo = Color(0xFFB3262D);
+  static const Color fondo = Color(0xFFF5F5F5);
+  static const Color dorado = Color(0xFFD6A32B);
+
+  String _filtro = 'todas';
+  final Set<String> _eliminandoIds = {};
+
+  // Actualizar el historial mediante el ViewModel.
+  Future<void> _recargar() async {
+    await context
+        .read<HistorialViewModel>()
+        .cargarHistorial();
+  }
+
+  // Formatear fecha a hora local.
+  String _formatearFecha(DateTime fecha) {
+    final local = fecha.toLocal();
+
+    String dosDigitos(int numero) =>
+        numero.toString().padLeft(2, '0');
+
+    return '${dosDigitos(local.day)}/'
+        '${dosDigitos(local.month)}/'
+        '${local.year} '
+        '${dosDigitos(local.hour)}:'
+        '${dosDigitos(local.minute)}';
+  }
+
+  // Mostrar estrellas de calificación.
+  Widget _estrellas(int calificacion) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(5, (indice) {
+        return Icon(
+          indice < calificacion
+              ? Icons.star_rounded
+              : Icons.star_border_rounded,
+          color: dorado,
+          size: 24,
+        );
+      }),
+    );
+  }
+
+  // Abrir la ventana de edición.
+  Future<void> _editarRegistro(
+    HistorialPelicula pelicula,
+  ) async {
+    final viewModel = context.read<HistorialViewModel>();
+
+    
+final actualizado = await showDialog<bool>(
+  context: context,
+  builder: (_) => EditarRegistroDialog(
+    pelicula: pelicula,
+    onActualizar: ({
+      required String generoId,
+      required EstadoRegistro estado,
+      int? calificacion,
+    }) {
+      return viewModel.actualizarRegistro(
+        id: pelicula.registroId,
+        peliculaId: pelicula.peliculaId,
+        generoId: generoId,
+        estado: estado,
+        calificacion: calificacion,
+      );
+    },
+  ),
+);
+
+
+    if (!mounted) return;
+
+    if (actualizado == true) {
+      await viewModel.actualizarHistorial();
+
+      if (!mounted) return;
+
+      if (viewModel.estado == EstadoHistorial.error) {
+        _mostrarMensaje(
+          'Se solicitó la actualización, '
+          'pero no se pudo recargar el historial.',
+        );
+      } else {
+        _mostrarMensaje(
+          'Historial actualizado correctamente.',
+        );
+      }
+    }
+  }
+
+  // Eliminar mediante el HistorialViewModel.
+  Future<void> _eliminarRegistro(
+    HistorialPelicula pelicula,
+  ) async {
+    if (_eliminandoIds.contains(pelicula.registroId)) {
+      return;
+    }
+
+    // Confirmar antes de eliminar.
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Eliminar registro'),
+          content: Text(
+            '¿Deseas eliminar "${pelicula.titulo}" '
+            'de tu historial?\n\n'
+            'Esta acción no se puede deshacer.\n\n'
+            'La película seguirá existiendo '
+            'en el catálogo.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
+              child: const Text('Cancelar'),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: rojo,
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(
+                Icons.delete_outline,
+              ),
+              label: const Text('Eliminar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted || confirmar != true) return;
+
+    final viewModel = context.read<HistorialViewModel>();
+
+    setState(() {
+      _eliminandoIds.add(pelicula.registroId);
+    });
+
+    try {
+      // La pantalla ya no elimina directamente
+      // con el Repository.
+      final eliminado = await viewModel.eliminarRegistro(
+        pelicula.registroId,
+      );
+
+      if (!mounted) return;
+
+      if (eliminado) {
+        _mostrarMensaje(
+          'Registro eliminado del historial.',
+        );
+      } else {
+        _mostrarMensaje(
+          viewModel.mensajeError ??
+              'No se pudo eliminar el registro.',
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+
+      _mostrarMensaje(
+        'Ocurrió un error al eliminar el registro.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _eliminandoIds.remove(pelicula.registroId);
+        });
+      }
+    }
+  }
+
+  // Mostrar mensajes informativos.
+  void _mostrarMensaje(String mensaje) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(mensaje),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  // Mostrar la tarjeta de cada película.
+  Widget _tarjeta(HistorialPelicula pelicula) {
+    final vista =
+        pelicula.estado == EstadoRegistro.vista;
+
+    final eliminando =
+        _eliminandoIds.contains(pelicula.registroId);
+
+    return Card(
+      color: Colors.white,
+      elevation: 1,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Nombre, género y estado.
+            Row(
+              crossAxisAlignment:
+                  CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.movie_outlined,
+                  color: rojo,
+                  size: 30,
+                ),
+                const SizedBox(width: 10),
+
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment:
+                        CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        pelicula.titulo,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        pelicula.generoNombre,
+                        style: const TextStyle(
+                          color: Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(width: 8),
+
+                Chip(
+                  label: Text(
+                    vista ? 'Vista' : 'Pendiente',
+                  ),
+                  backgroundColor: vista
+                      ? const Color(0xFFE4F3E8)
+                      : const Color(0xFFF2EBDD),
+                  labelStyle: TextStyle(
+                    color: vista
+                        ? const Color(0xFF286D3C)
+                        : const Color(0xFF85631B),
+                  ),
+                  side: BorderSide.none,
+                ),
+              ],
+            ),
+
+            // Calificación de la película.
+            if (vista &&
+                pelicula.calificacion != null) ...[
+              const SizedBox(height: 12),
+              _estrellas(pelicula.calificacion!),
+            ],
+
+            const Divider(height: 24),
+
+            // Fecha del registro.
+            Row(
+              children: [
+                const Icon(
+                  Icons.calendar_today_outlined,
+                  color: Colors.grey,
+                  size: 16,
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  _formatearFecha(
+                    pelicula.fechaRegistro,
+                  ),
+                  style: const TextStyle(
+                    color: Colors.black54,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 14),
+
+            // Botones Editar y Eliminar.
+            Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.end,
+                children: [
+                  // Botón Editar.
+                  OutlinedButton.icon(
+                    onPressed: eliminando
+                        ? null
+                        : () => _editarRegistro(pelicula),
+                    icon: const Icon(
+                      Icons.edit_outlined,
+                    ),
+                    label: const Text('Editar'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: rojo,
+                      side: const BorderSide(
+                        color: rojo,
+                      ),
+                    ),
+                  ),
+
+                  // Botón Eliminar.
+                  OutlinedButton.icon(
+                    onPressed: eliminando
+                        ? null
+                        : () => _eliminarRegistro(pelicula),
+                    icon: eliminando
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.delete_outline,
+                          ),
+                    label: Text(
+                      eliminando
+                          ? 'Eliminando...'
+                          : 'Eliminar',
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: rojo,
+                      side: const BorderSide(
+                        color: rojo,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Mensaje cuando no hay datos o existe un error.
+  Widget _mensaje(
+    IconData icono,
+    String titulo,
+    String descripcion, {
+    bool mostrarReintentar = false,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icono,
+              size: 54,
+              color: rojo,
+            ),
+
+            const SizedBox(height: 14),
+
+            Text(
+              titulo,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            Text(
+              descripcion,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.black54,
+              ),
+            ),
+
+            if (mostrarReintentar) ...[
+              const SizedBox(height: 18),
+
+              FilledButton.icon(
+                onPressed: _recargar,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Reintentar'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: rojo,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Escuchar los cambios del ViewModel.
+    final viewModel = context.watch<HistorialViewModel>();
+
+    final filtradas =
+        viewModel.filtrarPorEstado(_filtro);
+
+    return Scaffold(
+      backgroundColor: fondo,
+
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        foregroundColor: rojo,
+        title: const Text(
+          'Mi historial',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        actions: [
+          IconButton(
+            onPressed: _recargar,
+            tooltip: 'Actualizar historial',
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Encabezado.
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+              16, 20, 16, 8,
+            ),
+            child: Text(
+              'Tus películas guardadas',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+
+          // Filtros.
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(
+                  value: 'todas',
+                  label: Text('Todas'),
+                ),
+                ButtonSegment(
+                  value: 'vista',
+                  label: Text('Vistas'),
+                ),
+                ButtonSegment(
+                  value: 'pendiente',
+                  label: Text('Pendientes'),
+                ),
+              ],
+              selected: {_filtro},
+              showSelectedIcon: false,
+
+              style: ButtonStyle(
+                foregroundColor:
+                    WidgetStateProperty.resolveWith(
+                  (estados) {
+                    return estados.contains(
+                      WidgetState.selected,
+                    )
+                        ? Colors.white
+                        : rojo;
+                  },
+                ),
+
+                backgroundColor:
+                    WidgetStateProperty.resolveWith(
+                  (estados) {
+                    return estados.contains(
+                      WidgetState.selected,
+                    )
+                        ? rojo
+                        : Colors.white;
+                  },
+                ),
+              ),
+
+              onSelectionChanged: (seleccion) {
+                setState(() {
+                  _filtro = seleccion.first;
+                });
+              },
+            ),
+          ),
+
+          // Lista de películas gestionada por el ViewModel.
+          Expanded(
+            child: Builder(
+              builder: (context) {
+                if (viewModel.estado ==
+                        EstadoHistorial.inicial ||
+                    viewModel.estado ==
+                        EstadoHistorial.cargando) {
+                  return const Center(
+                    child: CircularProgressIndicator(
+                      color: rojo,
+                    ),
+                  );
+                }
+
+                if (viewModel.estado ==
+                    EstadoHistorial.error) {
+                  return _mensaje(
+                    Icons.error_outline,
+                    'No se pudo cargar el historial',
+                    viewModel.mensajeError ??
+                        'Comprueba tu conexión.',
+                    mostrarReintentar: true,
+                  );
+                }
+
+                if (filtradas.isEmpty) {
+                  return _mensaje(
+                    Icons.movie_filter_outlined,
+                    'No hay películas para mostrar',
+                    viewModel.peliculas.isEmpty
+                        ? 'Agrega una película '
+                            'para comenzar.'
+                        : 'No hay películas '
+                            'en este estado.',
+                  );
+                }
+
+                return RefreshIndicator(
+                  color: rojo,
+                  onRefresh: _recargar,
+                  child: ListView.separated(
+                    physics:
+                        const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(16),
+                    itemCount: filtradas.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: 12),
+                    itemBuilder: (context, indice) =>
+                        _tarjeta(filtradas[indice]),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
