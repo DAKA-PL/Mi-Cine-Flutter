@@ -21,7 +21,7 @@ class GeneroService {
     return usuario.id;
   }
 
-  // Consultar los géneros del usuario.
+  // Consultar únicamente los géneros del usuario autenticado.
   Future<List<GeneroModel>> obtenerGeneros() async {
     final usuarioId = _obtenerUsuarioId();
 
@@ -54,16 +54,9 @@ class GeneroService {
     return GeneroModel.fromJson(respuesta);
   }
 
-  // Consultar el catálogo de géneros disponibles.
+  // Consultar únicamente el catálogo del usuario autenticado.
   Future<List<GeneroModel>> obtenerCatalogoGeneros() async {
-    _obtenerUsuarioId();
-
-    final respuesta = await _client
-        .from(_tabla)
-        .select()
-        .order('nombre', ascending: true);
-
-    return respuesta.map((json) => GeneroModel.fromJson(json)).toList();
+    return obtenerGeneros();
   }
 
   // Actualizar un género existente.
@@ -85,6 +78,7 @@ class GeneroService {
     return GeneroModel.fromJson(respuesta);
   }
 
+  // Eliminar únicamente un género del usuario autenticado.
   Future<void> eliminarGenero(String id) async {
     final usuarioId = _obtenerUsuarioId();
 
